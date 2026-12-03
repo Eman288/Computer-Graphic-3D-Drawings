@@ -40,6 +40,7 @@ void TimerFunction(int value)
 
 
 // Draw the cube
+// note: if you want a specific color, get that color in rgb then divide it by 255 
 void RenderScene(void)
 {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -98,8 +99,8 @@ void RenderScene(void)
     glVertex3f(-50.0, 50.0, 0.0);
 
 
-    // Right face - Brown
-    glColor3f(0.5f, 0.4f, 0.0f);
+    // Right face - Pink 
+    glColor3f(1.0f, 0.7529f, 0.796078f);
 
     glVertex3f(0.0, 0.0, 0.0);
     glVertex3f(0.0, 0.0, 50.0);
@@ -124,7 +125,7 @@ void Setup(void)
 
 
 // Adjust the view when the window size changes
-void ChagneSize(GLsizei w, GLsizei h)
+void ChangeSize(GLsizei w, GLsizei h)
 {
     GLfloat nRange = (GLfloat)Range;
 
@@ -166,7 +167,7 @@ int main(int argc, char* argv[])
 
     // Register display and resize functions
     glutDisplayFunc(RenderScene);
-    glutReshapeFunc(ChagneSize);
+    glutReshapeFunc(ChangeSize);
 
     // Start the animation
     glutTimerFunc(30, TimerFunction, 1);
