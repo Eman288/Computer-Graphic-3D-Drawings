@@ -38,13 +38,10 @@ void RenderScene(void)
 {
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 
     // First wheel
     GLfloat x, y, angle;
-
-    glPushMatrix();
 
     // Move the wheel to its position
     glTranslatef(positionXw1, 0.0f, 0.0f);
