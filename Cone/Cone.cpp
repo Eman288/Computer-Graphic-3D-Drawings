@@ -44,6 +44,28 @@ void TimerFunction(int value)
 }
 
 
+// Flat normal of the triangle (a, b, c), normalised, sent to glNormal3f.
+// With GL_CULL_FACE the vertices must be listed counter-clockwise as seen
+// from the outside, otherwise the face is discarded.
+static void TriangleNormal(const GLfloat a[3], const GLfloat b[3], const GLfloat c[3])
+{
+    GLfloat u[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
+    GLfloat v[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+    GLfloat n[3] = { u[1] * v[2] - u[2] * v[1],
+                     u[2] * v[0] - u[0] * v[2],
+                     u[0] * v[1] - u[1] * v[0] };
+    GLfloat len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+
+    if (len > 0.0f)
+    {
+        n[0] /= len;
+        n[1] /= len;
+        n[2] /= len;
+    }
+
+    glNormal3f(n[0], n[1], n[2]);
+}
+
 
 // Draw the cone
 void RenderScene(void)
@@ -57,47 +79,50 @@ void RenderScene(void)
     glRotatef(rotationY, 0.0f, 1.0f, 0.0f);
     glRotatef(rotationZ, 0.0f, 0.0f, 1.0f);
 
-    GLfloat angle;
-    GLfloat x, y;
-    GLfloat PI = 3.14159f;
-    int color = 0;
+    const GLfloat PI = 3.14159f;
+    const int SIDE_SEGMENTS = 16;
+    const int BASE_SEGMENTS = 32;
 
-    // Draw cone body
-    for (angle = 0.0f; angle < 2 * PI; angle += PI / 8)
+    const GLfloat apex[3] = { 0.0f, 0.0f, 50.0f };
+
+    // Draw cone body: the apex sits on +Z, the base circle on z = -50.
+    // Vertices are counter-clockwise (apex, p0, p1) so the outside of every
+    // triangle survives back-face culling and gets an outward normal.
+    for (int i = 0; i < SIDE_SEGMENTS; ++i)
     {
-        glBegin(GL_TRIANGLES);
+        GLfloat a0 = 2.0f * PI * (GLfloat)i / (GLfloat)SIDE_SEGMENTS;
+        GLfloat a1 = 2.0f * PI * (GLfloat)(i + 1) / (GLfloat)SIDE_SEGMENTS;
 
-        if (color % 2 == 0)
+        GLfloat p0[3] = { 50.0f * cosf(a0), 50.0f * sinf(a0), -50.0f };
+        GLfloat p1[3] = { 50.0f * cosf(a1), 50.0f * sinf(a1), -50.0f };
+
+        if (i % 2 == 0)
             glColor3f(1.0f, 0.75f, 0.76f);
         else
             glColor3f(0.5f, 1.0f, 0.5f);
 
-        color += 1;
-        glVertex3f(0.0f, 0.0f, 50.0f);
-
-        x = 50.0f * cos(angle);
-        y = 50.0f * sin(angle);
-        glVertex3f(x, y, -50.0f);
-
-        x = 50.0f * cos(angle + PI / 8);
-        y = 50.0f * sin(angle + PI / 8);
-        glVertex3f(x, y, -50.0f);
-
+        glBegin(GL_TRIANGLES);
+        TriangleNormal(apex, p0, p1);
+        glVertex3fv(apex);
+        glVertex3fv(p0);
+        glVertex3fv(p1);
         glEnd();
     }
 
-    // Draw circular base
+    // Draw the circular base. The fan is walked backwards so that the
+    // triangles are counter-clockwise when seen from below (-Z, outside).
     glColor3f(0.8f, 0.6f, 1.0f);
 
     glBegin(GL_TRIANGLE_FAN);
 
+    glNormal3f(0.0f, 0.0f, -1.0f);
     glVertex3f(0.0f, 0.0f, -50.0f);
 
-    for (angle = 0.0f; angle <= 2 * PI; angle += PI / 16)
+    for (int i = BASE_SEGMENTS; i >= 0; --i)
     {
-        x = 50.0f * cos(angle);
-        y = 50.0f * sin(angle);
-        glVertex3f(x, y, -50.0f);
+        GLfloat angle = 2.0f * PI * (GLfloat)i / (GLfloat)BASE_SEGMENTS;
+
+        glVertex3f(50.0f * cosf(angle), 50.0f * sinf(angle), -50.0f);
     }
 
     glEnd();
@@ -112,6 +137,24 @@ void Setup(void)
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
     glEnable(GL_DEPTH_TEST);
+
+    // Discard faces pointing away from the camera (all faces are wound CCW).
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glFrontFace(GL_CCW);
+
+    // One positional light in eye space; the per-face normals give every
+    // segment and the base a different shade while the cone rotates.
+    GLfloat lightPos[] = { 100.0f, 150.0f, 200.0f, 1.0f };
+    GLfloat ambient[] = { 0.35f, 0.35f, 0.35f, 1.0f };
+
+    glEnable(GL_LIGHTING);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_COLOR_MATERIAL);
+    glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
+    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
+    glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
+    glShadeModel(GL_FLAT);
 }
 
 
