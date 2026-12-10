@@ -1,14 +1,20 @@
 
-#include <math.h>
 #include <GL/glut.h>
 
-GLfloat GL_PI = 3.14159f;
+#include "../common/gl_demo.h"
+
+// How far the wheels move and rotate per arrow-key press.
+const GLfloat MOVE_STEP = 5.0f;
+const GLfloat ROTATION_STEP = 5.0f;
+
+// Wheel geometry.
+const GLfloat WHEEL_RADIUS = 80.0f;
+const int WHEEL_SEGMENTS = 44;
+
 GLfloat xRot = 0.0f;
 
-GLfloat positionXw1 = -100;
-GLfloat positionXw2 = 100;
-
-
+GLfloat positionXw1 = -100.0f;
+GLfloat positionXw2 = 100.0f;
 
 
 // Control rotation using arrow keys
@@ -16,20 +22,54 @@ void SpecialKeys(int key, int x, int y)
 {
     if (key == GLUT_KEY_LEFT)
     {
-        xRot -= 5.0f;
-        positionXw1 -= 5.0f;
-        positionXw2-= 5.0f;
+        xRot -= ROTATION_STEP;
+        positionXw1 -= MOVE_STEP;
+        positionXw2 -= MOVE_STEP;
     }
 
     if (key == GLUT_KEY_RIGHT)
     {
-        xRot += 5.0f;
-        positionXw1 += 5.0;
-        positionXw2 += 5.0;
-
+        xRot += ROTATION_STEP;
+        positionXw1 += MOVE_STEP;
+        positionXw2 += MOVE_STEP;
     }
 
     glutPostRedisplay();
+}
+
+
+// Draw one wheel: a triangle fan made of alternating colored segments.
+void DrawWheel(GLfloat centerX, const GLfloat colorA[3], const GLfloat colorB[3])
+{
+    glLoadIdentity();
+
+    // Move the wheel to its position, then rotate it around its own center.
+    glTranslatef(centerX, 0.0f, 0.0f);
+    glRotatef(xRot, 0.0f, 0.0f, 1.0f);
+
+    glBegin(GL_TRIANGLES);
+
+    for (int i = 0; i < WHEEL_SEGMENTS; ++i)
+    {
+        GLfloat angle0 = 2.0f * (GLfloat)M_PI * (GLfloat)i / (GLfloat)WHEEL_SEGMENTS;
+        GLfloat angle1 = 2.0f * (GLfloat)M_PI * (GLfloat)(i + 1) / (GLfloat)WHEEL_SEGMENTS;
+
+        if (i % 2 == 0)
+            glColor3fv(colorA);
+        else
+            glColor3fv(colorB);
+
+        // Center point
+        glVertex3f(0.0f, 0.0f, 0.0f);
+
+        // First point
+        glVertex3f(WHEEL_RADIUS * cosf(angle0), WHEEL_RADIUS * sinf(angle0), 0.0f);
+
+        // Second point
+        glVertex3f(WHEEL_RADIUS * cosf(angle1), WHEEL_RADIUS * sinf(angle1), 0.0f);
+    }
+
+    glEnd();
 }
 
 
@@ -38,85 +78,18 @@ void RenderScene(void)
 {
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glLoadIdentity();
+    const GLfloat firstWheelColors[2][3] = {
+        { 1.0f, 0.8f, 0.9f },   // pink
+        { 0.7f, 0.5f, 1.0f }    // purple
+    };
 
-    // First wheel
-    GLfloat x, y, angle;
+    const GLfloat secondWheelColors[2][3] = {
+        { 1.0f, 0.0f, 0.0f },   // red
+        { 0.0f, 1.0f, 0.0f }    // green
+    };
 
-    // Move the wheel to its position
-    glTranslatef(positionXw1, 0.0f, 0.0f);
-
-    // Rotate the wheel
-    glRotatef(xRot, 0.0f, 0.0f, 1.0f);
-
-    int color1 = 0;
-
-    glBegin(GL_TRIANGLES);
-
-    for (angle = 0.0f; angle < 2 * GL_PI; angle += 0.1f / 0.7f)
-    {
-        if (color1 % 2 == 0)
-            glColor3f(1.0f, 0.8f, 0.9f);
-        else
-            glColor3f(0.7f, 0.5f, 1.0f);
-
-        // Center point
-        glVertex3f(0.0f, 0.0f, 0.0f);
-
-        // First point
-        x = 80.0f * cos(angle);
-        y = 80.0f * sin(angle);
-        glVertex3f(x, y, 0.0f);
-
-        // Second point
-        x = 80.0f * cos(angle + 0.1f / 0.7f);
-        y = 80.0f * sin(angle + 0.1f / 0.7f);
-        glVertex3f(x, y, 0.0f);
-
-        color1++;
-    }
-
-    glEnd();
-    glLoadIdentity();
-
-
-    // Second wheel
-
-    // Move the wheel to its position
-    glTranslatef(positionXw2, 0.0f, 0.0f);
-
-    // Rotate the wheel
-    glRotatef(xRot, 0.0f, 0.0f, 1.0f);
-
-    int color2 = 0;
-
-    glBegin(GL_TRIANGLES);
-
-    for (angle = 0.0f; angle < 2 * GL_PI; angle += 0.1f / 0.7f)
-    {
-        if (color2 % 2 == 0)
-            glColor3f(1.0f, 0.0f, 0.0f);
-        else
-            glColor3f(0.0f, 1.0f, 0.0f);
-
-        // Center point
-        glVertex3f(0.0f, 0.0f, 0.0f);
-
-        // First point
-        x = 80.0f * cos(angle);
-        y = 80.0f * sin(angle);
-        glVertex3f(x, y, 0.0f);
-
-        // Second point
-        x = 80.0f * cos(angle + 0.1f / 0.7f);
-        y = 80.0f * sin(angle + 0.1f / 0.7f);
-        glVertex3f(x, y, 0.0f);
-
-        color2++;
-    }
-
-    glEnd();
-
+    DrawWheel(positionXw1, firstWheelColors[0], firstWheelColors[1]);
+    DrawWheel(positionXw2, secondWheelColors[0], secondWheelColors[1]);
 
     glutSwapBuffers();
 }
@@ -132,29 +105,7 @@ void Setup(void)
 // Adjust the view when the window size changes
 void ChangeSize(GLsizei w, GLsizei h)
 {
-    GLfloat nRange = 200.0f;
-
-    if (w <= 0) w = 1;
-    if (h <= 0) h = 1;
-
-    glViewport(0, 0, w, h);
-
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-
-    if (w <= h)
-        glOrtho(-nRange, nRange,
-            -nRange * (GLfloat)h / w,
-            nRange * (GLfloat)h / w,
-            -1.0, 1.0);
-    else
-        glOrtho(-nRange * (GLfloat)w / h,
-            nRange * (GLfloat)w / h,
-            -nRange, nRange,
-            -1.0, 1.0);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    demo::Reshape(w, h, 200, -1.0f, 1.0f);
 }
 
 

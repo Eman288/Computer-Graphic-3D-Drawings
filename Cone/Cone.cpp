@@ -1,69 +1,22 @@
 
 #include <GL/glut.h>
-#include <math.h>
 
-// Rotation angles in degrees. They keep growing: glRotatef wraps them
-// internally, so the scene spins continuously in one direction.
-GLfloat rotationX = 0.0f;
-GLfloat rotationY = 0.0f;
-GLfloat rotationZ = 0.0f;
-
-// Rotation speed in degrees per second, one value per axis.
-const GLfloat SPEED_X = 45.0f;
-const GLfloat SPEED_Y = 30.0f;
-const GLfloat SPEED_Z = 20.0f;
-
-// Time of the previous tick, in milliseconds (GLUT_ELAPSED_TIME).
-int lastTime = 0;
+#include "../common/gl_demo.h"
 
 GLsizei Range = 100;
+
+// 45 degrees per second around X, 30 around Y, 20 around Z.
+demo::Spinner spinner(45.0f, 30.0f, 20.0f);
 
 
 // Advance the rotation from wall-clock time, then request a new frame.
 void TimerFunction(int value)
 {
-    int now = glutGet(GLUT_ELAPSED_TIME);
-
-    if (lastTime == 0)
-        lastTime = now;   // the first tick only establishes the time base
-
-    GLfloat dt = (GLfloat)(now - lastTime) / 1000.0f;
-    lastTime = now;
-
-    // A stalled window (drag, resize, ...) must not fast-forward the animation.
-    if (dt > 0.1f)
-        dt = 0.1f;
-
-    rotationX = fmodf(rotationX + SPEED_X * dt, 360.0f);
-    rotationY = fmodf(rotationY + SPEED_Y * dt, 360.0f);
-    rotationZ = fmodf(rotationZ + SPEED_Z * dt, 360.0f);
+    spinner.Tick();
 
     glutPostRedisplay();
 
     glutTimerFunc(16, TimerFunction, 1);   // ~60 frames per second
-}
-
-
-// Flat normal of the triangle (a, b, c), normalised, sent to glNormal3f.
-// With GL_CULL_FACE the vertices must be listed counter-clockwise as seen
-// from the outside, otherwise the face is discarded.
-static void TriangleNormal(const GLfloat a[3], const GLfloat b[3], const GLfloat c[3])
-{
-    GLfloat u[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
-    GLfloat v[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
-    GLfloat n[3] = { u[1] * v[2] - u[2] * v[1],
-                     u[2] * v[0] - u[0] * v[2],
-                     u[0] * v[1] - u[1] * v[0] };
-    GLfloat len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-
-    if (len > 0.0f)
-    {
-        n[0] /= len;
-        n[1] /= len;
-        n[2] /= len;
-    }
-
-    glNormal3f(n[0], n[1], n[2]);
 }
 
 
@@ -75,11 +28,9 @@ void RenderScene(void)
     glLoadIdentity();
 
     // Rotate around X, Y and Z axes
-    glRotatef(rotationX, 1.0f, 0.0f, 0.0f);
-    glRotatef(rotationY, 0.0f, 1.0f, 0.0f);
-    glRotatef(rotationZ, 0.0f, 0.0f, 1.0f);
+    spinner.Apply();
 
-    const GLfloat PI = 3.14159f;
+    const GLfloat PI = (GLfloat)M_PI;
     const int SIDE_SEGMENTS = 16;
     const int BASE_SEGMENTS = 32;
 
@@ -102,7 +53,7 @@ void RenderScene(void)
             glColor3f(0.5f, 1.0f, 0.5f);
 
         glBegin(GL_TRIANGLES);
-        TriangleNormal(apex, p0, p1);
+        demo::TriangleNormal(apex, p0, p1);
         glVertex3fv(apex);
         glVertex3fv(p0);
         glVertex3fv(p1);
@@ -139,51 +90,18 @@ void Setup(void)
     glEnable(GL_DEPTH_TEST);
 
     // Discard faces pointing away from the camera (all faces are wound CCW).
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    glFrontFace(GL_CCW);
+    demo::EnableBackFaceCulling();
 
     // One positional light in eye space; the per-face normals give every
     // segment and the base a different shade while the cone rotates.
-    GLfloat lightPos[] = { 100.0f, 150.0f, 200.0f, 1.0f };
-    GLfloat ambient[] = { 0.35f, 0.35f, 0.35f, 1.0f };
-
-    glEnable(GL_LIGHTING);
-    glEnable(GL_LIGHT0);
-    glEnable(GL_COLOR_MATERIAL);
-    glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
-    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
-    glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
-    glShadeModel(GL_FLAT);
+    demo::EnableLighting(100.0f, 150.0f, 200.0f);
 }
 
 
 // Adjust the view when the window size changes
 void ChangeSize(GLsizei w, GLsizei h)
 {
-    GLfloat nRange = (GLfloat)Range;
-
-    if (w <= 0) w = 1;
-    if (h <= 0) h = 1;
-
-    glViewport(0, 0, w, h);
-
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-
-    if (w <= h)
-        glOrtho(-nRange, nRange,
-            -nRange * (GLfloat)h / w,
-            nRange * (GLfloat)h / w,
-            -nRange, nRange);
-    else
-        glOrtho(-nRange * (GLfloat)w / h,
-            nRange * (GLfloat)w / h,
-            -nRange, nRange,
-            -nRange, nRange);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    demo::Reshape(w, h, Range, -(GLfloat)Range, (GLfloat)Range);
 }
 
 
@@ -195,7 +113,7 @@ int main(int argc, char* argv[])
     // Enable double buffering, RGBA colors and depth buffer
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
 
-    glutCreateWindow("Cube");
+    glutCreateWindow("3D Cone");
 
     Setup();
 
