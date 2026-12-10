@@ -1,41 +1,43 @@
 
 #include <GL/glut.h>
+#include <math.h>
 
-// Rotation speed and direction
-GLfloat stepX = 0.5f;
-GLfloat stepY = 0.5f;
-
-// Rotation angles
+// Rotation angles in degrees. They keep growing: glRotatef wraps them
+// internally, so the scene spins continuously in one direction.
 GLfloat rotationX = 0.0f;
 GLfloat rotationY = 0.0f;
+
+// Rotation speed in degrees per second.
+const GLfloat SPEED_X = 45.0f;
+const GLfloat SPEED_Y = 45.0f;
+
+// Time of the previous tick, in milliseconds (GLUT_ELAPSED_TIME).
+int lastTime = 0;
 
 GLsizei Range = 100;
 
 
-// Update rotation every 10 milliseconds
+// Advance the rotation from wall-clock time, then request a new frame.
 void TimerFunction(int value)
 {
-    // Change rotation angles
-    rotationX += stepX;
-    rotationY += stepY;
+    int now = glutGet(GLUT_ELAPSED_TIME);
 
-    // Reverse X direction at the limits
-    if (rotationX >= 360)
-        stepX = -0.5f;
-    else if (rotationX <= 0)
-        stepX = 0.5f;
+    if (lastTime == 0)
+        lastTime = now;   // the first tick only establishes the time base
 
-    // Reverse Y direction at the limits
-    if (rotationY >= 360)
-        stepY = -0.5f;
-    else if (rotationY <= 0)
-        stepY = 0.5f;
+    GLfloat dt = (GLfloat)(now - lastTime) / 1000.0f;
+    lastTime = now;
 
-    // Request a new frame
+    // A stalled window (drag, resize, ...) must not fast-forward the animation.
+    if (dt > 0.1f)
+        dt = 0.1f;
+
+    rotationX = fmodf(rotationX + SPEED_X * dt, 360.0f);
+    rotationY = fmodf(rotationY + SPEED_Y * dt, 360.0f);
+
     glutPostRedisplay();
 
-    // Call TimerFunction again after 10 milliseconds
-    glutTimerFunc(10, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);   // ~60 frames per second
 }
 
 
@@ -170,7 +172,7 @@ int main(int argc, char* argv[])
     glutReshapeFunc(ChangeSize);
 
     // Start the animation
-    glutTimerFunc(30, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);
 
     glutMainLoop();
 
