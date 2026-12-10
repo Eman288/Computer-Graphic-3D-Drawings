@@ -1,126 +1,98 @@
 
 #include <GL/glut.h>
 
-// Rotation speed and direction
-GLfloat stepY = 0.5f;
-
-// Rotation angles
-GLfloat rotationY = 0.0f;
+#include "../common/gl_demo.h"
 
 GLsizei Range = 100;
 
+// 45 degrees per second around Y only.
+demo::Spinner spinner(0.0f, 45.0f, 0.0f);
 
-// Update rotation every 10 milliseconds
+
+// Advance the rotation from wall-clock time, then request a new frame.
 void TimerFunction(int value)
 {
-    // Change rotation angles
-    rotationY += stepY;
+    spinner.Tick();
 
-    // Reverse Y direction at the limits
-    if (rotationY >= 360)
-        stepY = -0.5f;
-    else if (rotationY <= 0)
-        stepY = 0.5f;
-
-    
-    // Request a new frame
     glutPostRedisplay();
 
-    // Call TimerFunction again after 10 milliseconds
-    glutTimerFunc(10, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);   // ~60 frames per second
 }
 
 
-// Draw the Rhombus
-// note: if you want a specific color, get that color in rgb then divide it by 255 
+// Draw the rhombus (an octahedron: a square "equator" with a pyramid on
+// top and a mirrored pyramid below).
+//
+// The shape is centered on the origin, so glRotatef spins it in place.
+// Corners are listed counter-clockwise as seen from above (+Y), which makes
+// (apex, corner[i], corner[i + 1]) counter-clockwise from the outside.
 void RenderScene(void)
 {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     glLoadIdentity();
 
-    //// Rotate around Y axes
-    glRotatef(rotationY, 0.0f, 1.0f, 0.0f);
+    // Rotate around Y axis
+    spinner.Apply();
 
+    const GLfloat corners[4][3] = {
+        {  25.0f, 0.0f, -25.0f },
+        { -25.0f, 0.0f, -25.0f },
+        { -25.0f, 0.0f,  25.0f },
+        {  25.0f, 0.0f,  25.0f }
+    };
 
-    glBegin(GL_QUADS);
+    const GLfloat top[3] = { 0.0f, 50.0f, 0.0f };
+    const GLfloat bottom[3] = { 0.0f, -50.0f, 0.0f };
 
-    // Bottom face - Cyan
-    glColor3f(0.0f, 1.0f, 1.0f);
-
-    glVertex3f(0.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 50.0);
-    glVertex3f(0.0, 0.0, 50.0);
-
-    glEnd();
+    const GLfloat colors[4][3] = {
+        { 1.0f, 0.0f, 1.0f },   // magenta
+        { 0.0f, 0.0f, 1.0f },   // blue
+        { 0.0f, 1.0f, 0.0f },   // green
+        { 0.3f, 0.5f, 1.0f }    // light blue
+    };
 
     // top pyramid
-    glBegin(GL_TRIANGLES);
-    
-    // first triangle
-    glColor3f(1.0f, 0.0f, 1.0f);
+    for (int i = 0; i < 4; ++i)
+    {
+        const GLfloat* p0 = corners[i];
+        const GLfloat* p1 = corners[(i + 1) % 4];
 
-    glVertex3f(-25.0, 50.0, 25.0);
-    glVertex3f(0.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 0.0);
+        glColor3fv(colors[i]);
 
-    // second triangle
-    glColor3f(0.0f, 0.0f, 1.0f);
+        glBegin(GL_TRIANGLES);
+        demo::TriangleNormal(top, p0, p1);
+        glVertex3fv(top);
+        glVertex3fv(p0);
+        glVertex3fv(p1);
+        glEnd();
+    }
 
-    glVertex3f(-25.0, 50.0, 25.0);
-    glVertex3f(-50.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 50.0);
+    // bottom pyramid: same faces, mirrored, so the winding is reversed
+    for (int i = 0; i < 4; ++i)
+    {
+        const GLfloat* p0 = corners[i];
+        const GLfloat* p1 = corners[(i + 1) % 4];
 
-    // third triangle
-    glColor3f(0.0f, 1.0f, 0.0f);
+        glColor3fv(colors[i]);
 
-    glVertex3f(-25.0, 50.0, 25.0);
-    glVertex3f(-50.0, 0.0, 50.0);
-    glVertex3f(0.0, 0.0, 50.0);
+        glBegin(GL_TRIANGLES);
+        demo::TriangleNormal(bottom, p1, p0);
+        glVertex3fv(bottom);
+        glVertex3fv(p1);
+        glVertex3fv(p0);
+        glEnd();
+    }
 
-    // forth triangle
-    glColor3f(0.3f, 0.5f, 1.0f);
+    // square base, facing down so it is counter-clockwise from below
+    glColor3f(0.0f, 1.0f, 1.0f);
 
-    glVertex3f(-25.0, 50.0, 25.0);
-    glVertex3f(0.0, 0.0, 0.0);
-    glVertex3f(0.0, 0.0, 50.0);
-
-
-    glEnd();
-
-    // bottom pyramid // same but the y is negative
-    glBegin(GL_TRIANGLES);
-
-    // first triangle
-    glColor3f(1.0f, 0.0f, 1.0f);
-
-    glVertex3f(-25.0, -50.0, 25.0);
-    glVertex3f(0.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 0.0);
-
-    // second triangle
-    glColor3f(0.0f, 0.0f, 1.0f);
-
-    glVertex3f(-25.0, -50.0, 25.0);
-    glVertex3f(-50.0, 0.0, 0.0);
-    glVertex3f(-50.0, 0.0, 50.0);
-
-    // third triangle
-    glColor3f(0.0f, 1.0f, 0.0f);
-
-    glVertex3f(-25.0, -50.0, 25.0);
-    glVertex3f(-50.0, 0.0, 50.0);
-    glVertex3f(0.0, 0.0, 50.0);
-
-    // forth triangle
-    glColor3f(0.3f, 0.5f, 1.0f);
-
-    glVertex3f(-25.0, -50.0, 25.0);
-    glVertex3f(0.0, 0.0, 0.0);
-    glVertex3f(0.0, 0.0, 50.0);
-
-
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, -1.0f, 0.0f);
+    glVertex3fv(corners[3]);
+    glVertex3fv(corners[2]);
+    glVertex3fv(corners[1]);
+    glVertex3fv(corners[0]);
     glEnd();
 
     // Display the new frame
@@ -133,38 +105,22 @@ void Setup(void)
 {
     glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-    // Enable depth testing to display cube faces correctly
+    // Enable depth testing to display faces correctly
     glEnable(GL_DEPTH_TEST);
+
+    // Discard faces pointing away from the camera (all faces are wound CCW).
+    demo::EnableBackFaceCulling();
+
+    // One positional light in eye space; the per-face normals make the
+    // pyramids shade differently while the shape rotates.
+    demo::EnableLighting(100.0f, 150.0f, 200.0f);
 }
 
 
 // Adjust the view when the window size changes
 void ChangeSize(GLsizei w, GLsizei h)
 {
-    GLfloat nRange = (GLfloat)Range;
-
-    if (w <= 0) w = 1;
-    if (h <= 0) h = 1;
-
-    glViewport(0, 0, w, h);
-
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-
-    // Adjust the viewing area based on window dimensions
-    if (w <= h)
-        glOrtho(-nRange, nRange,
-            -nRange * (GLfloat)h / w,
-            nRange * (GLfloat)h / w,
-            -nRange, nRange);
-    else
-        glOrtho(-nRange * (GLfloat)w / h,
-            nRange * (GLfloat)w / h,
-            -nRange, nRange,
-            -nRange, nRange);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    demo::Reshape(w, h, Range, -(GLfloat)Range, (GLfloat)Range);
 }
 
 
@@ -175,7 +131,7 @@ int main(int argc, char* argv[])
     // Enable double buffering, RGBA colors and depth buffer
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
 
-    glutCreateWindow("Cube");
+    glutCreateWindow("Rotating 3D Rhombus (Octahedron)");
 
     Setup();
 
@@ -184,7 +140,7 @@ int main(int argc, char* argv[])
     glutReshapeFunc(ChangeSize);
 
     // Start the animation
-    glutTimerFunc(30, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);
 
     glutMainLoop();
 

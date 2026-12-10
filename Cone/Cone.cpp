@@ -1,49 +1,23 @@
 
 #include <GL/glut.h>
-#include <math.h>
 
-// Rotation speed and direction
-GLfloat stepX = 0.5f;
-GLfloat stepY = 0.5f;
-GLfloat stepZ = 0.5f;
-
-
-// Rotation angles
-GLfloat rotationX = 0.0f;
-GLfloat rotationY = 0.0f;
-GLfloat rotationZ = 0.0f;
-
+#include "../common/gl_demo.h"
 
 GLsizei Range = 100;
 
+// 45 degrees per second around X, 30 around Y, 20 around Z.
+demo::Spinner spinner(45.0f, 30.0f, 20.0f);
 
 
-// Update rotation every 10 milliseconds
+// Advance the rotation from wall-clock time, then request a new frame.
 void TimerFunction(int value)
 {
-    // Change rotation angles
-    rotationX += stepX;
-    rotationY += stepY;
+    spinner.Tick();
 
-    // Reverse X direction at the limits
-    if (rotationX >= 360)
-        stepX = -0.5f;
-    else if (rotationX <= 0)
-        stepX = 0.5f;
-
-    // Reverse Y direction at the limits
-    if (rotationY >= 360)
-        stepY = -0.5f;
-    else if (rotationY <= 0)
-        stepY = 0.5f;
-
-    // Request a new frame
     glutPostRedisplay();
 
-    // Call TimerFunction again after 10 milliseconds
-    glutTimerFunc(10, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);   // ~60 frames per second
 }
-
 
 
 // Draw the cone
@@ -53,53 +27,53 @@ void RenderScene(void)
 
     glLoadIdentity();
 
-    // Rotate around X axis
-    glRotatef(rotationX, 1.0f, 0.0f, 0.0f);
+    // Rotate around X, Y and Z axes
+    spinner.Apply();
 
-    // Rotate around Z axis
-    glRotatef(rotationZ, 0.0f, 0.0f, 1.0f);
+    const GLfloat PI = (GLfloat)M_PI;
+    const int SIDE_SEGMENTS = 16;
+    const int BASE_SEGMENTS = 32;
 
-    GLfloat angle;
-    GLfloat x, y;
-    GLfloat PI = 3.14159f;
-    int color = 0;
+    const GLfloat apex[3] = { 0.0f, 0.0f, 50.0f };
 
-    // Draw cone body
-    for (angle = 0.0f; angle < 2 * PI; angle += PI / 8)
+    // Draw cone body: the apex sits on +Z, the base circle on z = -50.
+    // Vertices are counter-clockwise (apex, p0, p1) so the outside of every
+    // triangle survives back-face culling and gets an outward normal.
+    for (int i = 0; i < SIDE_SEGMENTS; ++i)
     {
-        glBegin(GL_TRIANGLES);
+        GLfloat a0 = 2.0f * PI * (GLfloat)i / (GLfloat)SIDE_SEGMENTS;
+        GLfloat a1 = 2.0f * PI * (GLfloat)(i + 1) / (GLfloat)SIDE_SEGMENTS;
 
-        if (color % 2 == 0)
+        GLfloat p0[3] = { 50.0f * cosf(a0), 50.0f * sinf(a0), -50.0f };
+        GLfloat p1[3] = { 50.0f * cosf(a1), 50.0f * sinf(a1), -50.0f };
+
+        if (i % 2 == 0)
             glColor3f(1.0f, 0.75f, 0.76f);
         else
             glColor3f(0.5f, 1.0f, 0.5f);
 
-        color += 1;
-        glVertex3f(0.0f, 0.0f, 50.0f);
-
-        x = 50.0f * cos(angle);
-        y = 50.0f * sin(angle);
-        glVertex3f(x, y, -50.0f);
-
-        x = 50.0f * cos(angle + PI / 8);
-        y = 50.0f * sin(angle + PI / 8);
-        glVertex3f(x, y, -50.0f);
-
+        glBegin(GL_TRIANGLES);
+        demo::TriangleNormal(apex, p0, p1);
+        glVertex3fv(apex);
+        glVertex3fv(p0);
+        glVertex3fv(p1);
         glEnd();
     }
 
-    // Draw circular base
+    // Draw the circular base. The fan is walked backwards so that the
+    // triangles are counter-clockwise when seen from below (-Z, outside).
     glColor3f(0.8f, 0.6f, 1.0f);
 
     glBegin(GL_TRIANGLE_FAN);
 
+    glNormal3f(0.0f, 0.0f, -1.0f);
     glVertex3f(0.0f, 0.0f, -50.0f);
 
-    for (angle = 0.0f; angle <= 2 * PI; angle += PI / 16)
+    for (int i = BASE_SEGMENTS; i >= 0; --i)
     {
-        x = 50.0f * cos(angle);
-        y = 50.0f * sin(angle);
-        glVertex3f(x, y, -50.0f);
+        GLfloat angle = 2.0f * PI * (GLfloat)i / (GLfloat)BASE_SEGMENTS;
+
+        glVertex3f(50.0f * cosf(angle), 50.0f * sinf(angle), -50.0f);
     }
 
     glEnd();
@@ -114,35 +88,20 @@ void Setup(void)
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
     glEnable(GL_DEPTH_TEST);
+
+    // Discard faces pointing away from the camera (all faces are wound CCW).
+    demo::EnableBackFaceCulling();
+
+    // One positional light in eye space; the per-face normals give every
+    // segment and the base a different shade while the cone rotates.
+    demo::EnableLighting(100.0f, 150.0f, 200.0f);
 }
 
 
 // Adjust the view when the window size changes
 void ChangeSize(GLsizei w, GLsizei h)
 {
-    GLfloat nRange = (GLfloat)Range;
-
-    if (w <= 0) w = 1;
-    if (h <= 0) h = 1;
-
-    glViewport(0, 0, w, h);
-
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-
-    if (w <= h)
-        glOrtho(-nRange, nRange,
-            -nRange * (GLfloat)h / w,
-            nRange * (GLfloat)h / w,
-            -nRange, nRange);
-    else
-        glOrtho(-nRange * (GLfloat)w / h,
-            nRange * (GLfloat)w / h,
-            -nRange, nRange,
-            -nRange, nRange);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
+    demo::Reshape(w, h, Range, -(GLfloat)Range, (GLfloat)Range);
 }
 
 
@@ -154,7 +113,7 @@ int main(int argc, char* argv[])
     // Enable double buffering, RGBA colors and depth buffer
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
 
-    glutCreateWindow("Cube");
+    glutCreateWindow("3D Cone");
 
     Setup();
 
@@ -163,7 +122,7 @@ int main(int argc, char* argv[])
     glutReshapeFunc(ChangeSize);
 
     // Start the animation
-    glutTimerFunc(30, TimerFunction, 1);
+    glutTimerFunc(16, TimerFunction, 1);
 
     glutMainLoop();
 
